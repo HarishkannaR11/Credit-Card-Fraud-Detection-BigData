@@ -1,0 +1,17 @@
+# Quick fix commands for common issues
+
+# Install missing Python packages:
+pip install pandas numpy scikit-learn flask requests joblib
+pip install kafka-python pyspark xgboost prometheus-client redis PyJWT
+
+# Generate sample dataset if missing:
+python setup_dataset.py
+
+# Train model if missing:
+python "what i have/02_baseline.py"
+
+# Start basic API (without Docker):
+python "what i have/api.py"
+
+# Start full Docker stack:
+docker-compose up -d

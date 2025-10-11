@@ -1,0 +1,266 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "Fraud Detection System Overview",
+    "tags": ["fraud", "ml", "realtime", "overview"],
+    "timezone": "browser",
+    "refresh": "5s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Fraud Alerts Per Minute",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "rate(fraud_streaming_fraud_detected_total[1m]) * 60",
+            "refId": "A",
+            "legendFormat": "Fraud Alerts/min"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 5},
+                {"color": "red", "value": 20}
+              ]
+            },
+            "unit": "short"
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Total Transactions Processed",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "fraud_streaming_processed_total",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {"mode": "palette-classic"},
+            "unit": "short"
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Current Fraud Rate %",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "fraud_detection_rate * 100",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 2},
+                {"color": "red", "value": 5}
+              ]
+            },
+            "unit": "percent",
+            "min": 0,
+            "max": 10
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0}
+      },
+      {
+        "id": 4,
+        "title": "System Health Status",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "up{job=\"fraud-detection-api\"}",
+            "refId": "A",
+            "legendFormat": "API"
+          },
+          {
+            "expr": "up{job=\"fraud-streaming\"}",
+            "refId": "B",
+            "legendFormat": "Streaming"
+          },
+          {
+            "expr": "up{job=\"kafka\"}",
+            "refId": "C",
+            "legendFormat": "Kafka"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "steps": [
+                {"color": "red", "value": null},
+                {"color": "green", "value": 1}
+              ]
+            },
+            "mappings": [
+              {"options": {"0": {"text": "DOWN"}}, "type": "value"},
+              {"options": {"1": {"text": "UP"}}, "type": "value"}
+            ]
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0}
+      },
+      {
+        "id": 5,
+        "title": "Transaction Processing Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(fraud_streaming_processed_total[5m])",
+            "refId": "A",
+            "legendFormat": "Transactions/sec"
+          }
+        ],
+        "yAxes": [
+          {
+            "label": "Transactions/sec",
+            "show": true
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "id": 6,
+        "title": "Fraud Detection Over Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(fraud_streaming_fraud_detected_total[5m])",
+            "refId": "A",
+            "legendFormat": "Fraud Detected/sec"
+          },
+          {
+            "expr": "rate(fraud_predictions_total{prediction_type=\"legitimate\"}[5m])",
+            "refId": "B", 
+            "legendFormat": "Legitimate/sec"
+          }
+        ],
+        "yAxes": [
+          {
+            "label": "Rate",
+            "show": true
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      },
+      {
+        "id": 7,
+        "title": "API Latency Distribution",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, fraud_prediction_duration_seconds_bucket)",
+            "refId": "A",
+            "legendFormat": "50th percentile"
+          },
+          {
+            "expr": "histogram_quantile(0.95, fraud_prediction_duration_seconds_bucket)",
+            "refId": "B",
+            "legendFormat": "95th percentile"
+          },
+          {
+            "expr": "histogram_quantile(0.99, fraud_prediction_duration_seconds_bucket)",
+            "refId": "C",
+            "legendFormat": "99th percentile"
+          }
+        ],
+        "yAxes": [
+          {
+            "label": "Seconds",
+            "show": true
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "id": 8,
+        "title": "API Request Status Codes",
+        "type": "piechart",
+        "targets": [
+          {
+            "expr": "sum by (status) (rate(api_requests_total[5m]))",
+            "refId": "A",
+            "legendFormat": "{{status}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}
+      },
+      {
+        "id": 9,
+        "title": "Kafka Consumer Lag",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "fraud_streaming_kafka_lag_seconds",
+            "refId": "A",
+            "legendFormat": "Consumer Lag (seconds)"
+          }
+        ],
+        "yAxes": [
+          {
+            "label": "Seconds",
+            "show": true
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24}
+      },
+      {
+        "id": 10,
+        "title": "Model Accuracy Over Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "fraud_streaming_model_accuracy",
+            "refId": "A",
+            "legendFormat": "Model Accuracy"
+          }
+        ],
+        "yAxes": [
+          {
+            "label": "Accuracy",
+            "show": true,
+            "min": 0.8,
+            "max": 1.0
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24}
+      }
+    ],
+    "annotations": {
+      "list": [
+        {
+          "name": "Fraud Alerts",
+          "datasource": "Prometheus",
+          "expr": "ALERTS{alertname=\"HighFraudDetectionRate\"}",
+          "iconColor": "red",
+          "enable": true
+        }
+      ]
+    }
+  }
+}

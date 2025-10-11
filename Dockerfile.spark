@@ -1,0 +1,28 @@
+# Dockerfile for Spark Streaming Service
+FROM bitnami/spark:3.5.0
+
+USER root
+
+# Install Python packages
+RUN pip install --no-cache-dir \
+    pyspark \
+    kafka-python \
+    requests \
+    prometheus_client \
+    scikit-learn \
+    numpy \
+    pandas
+
+# Create app directory
+WORKDIR /app
+
+# Copy Spark streaming code
+COPY spark_streaming/ ./spark_streaming/
+COPY models/ ./models/
+
+# Set environment variables
+ENV SPARK_HOME=/opt/bitnami/spark
+ENV PYTHONPATH=/app:$PYTHONPATH
+
+# Run Spark streaming job
+CMD ["python", "/app/spark_streaming/fraud_detection_streaming.py"]

@@ -1,0 +1,57 @@
+# Enhanced requirements for complete fraud detection system
+# Core ML and data processing
+pandas>=1.5.0
+numpy>=1.21.0
+scikit-learn>=1.1.0
+xgboost>=1.6.0
+joblib>=1.2.0
+imbalanced-learn>=0.9.0
+
+# Big Data processing
+pyspark>=3.3.0
+
+# Streaming and messaging
+kafka-python>=2.0.2
+
+# API and web services  
+flask>=2.2.0
+requests>=2.28.0
+
+# Database (sqlite3 is built-in with Python)
+# No additional database packages needed for basic setup
+
+# Monitoring and visualization
+matplotlib>=3.5.0
+seaborn>=0.11.0
+
+# Development and testing
+pytest>=7.0.0
+pytest-cov>=4.0.0
+
+# Containerization (optional)
+# docker>=6.0.0
+
+# Additional utilities
+python-dotenv>=0.19.0
+click>=8.0.0
+tqdm>=4.64.0
+
+# For enhanced API features
+flask-cors>=4.0.0
+flask-restx>=1.0.0  # For API documentation
+marshmallow>=3.18.0  # For data validation
+
+# For monitoring (if using Prometheus)
+prometheus-client>=0.15.0
+
+# For JWT authentication
+PyJWT>=2.6.0
+
+# For Redis (feature store)
+redis>=4.3.0
+
+# For configuration management
+pyyaml>=6.0
+
+# For enhanced data processing
+pyarrow>=10.0.0  # For Parquet support

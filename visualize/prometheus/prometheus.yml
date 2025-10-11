@@ -1,0 +1,86 @@
+# Prometheus Configuration for Fraud Detection System
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "alert_rules.yml"
+
+# Scrape configuration
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Fraud Detection API
+  - job_name: 'fraud-detection-api'
+    static_configs:
+      - targets: ['fraud-api:5000']
+    metrics_path: '/metrics/prometheus'
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+  # Spark Streaming Job
+  - job_name: 'fraud-streaming'
+    static_configs:
+      - targets: ['spark-streaming:8090']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  # Kafka metrics (using Kafka Exporter)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka-exporter:9308']
+    scrape_interval: 30s
+
+  # Kafka JMX metrics
+  - job_name: 'kafka-jmx'
+    static_configs:
+      - targets: ['kafka:9999']
+    scrape_interval: 30s
+
+  # Zookeeper metrics
+  - job_name: 'zookeeper'
+    static_configs:
+      - targets: ['zookeeper:9999']
+    scrape_interval: 30s
+
+  # Redis metrics
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:9121']
+    scrape_interval: 15s
+
+  # Node exporter for system metrics
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+
+  # cAdvisor for container metrics
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 15s
+    metrics_path: '/metrics'
+
+  # Feature Store metrics
+  - job_name: 'feature-store'
+    static_configs:
+      - targets: ['feature-store:8091']
+    scrape_interval: 20s
+
+  # Model Registry metrics
+  - job_name: 'model-registry'
+    static_configs:
+      - targets: ['model-registry:8092']
+    scrape_interval: 30s

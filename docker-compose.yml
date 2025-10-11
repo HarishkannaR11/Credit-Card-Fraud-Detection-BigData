@@ -1,0 +1,241 @@
+version: '3.8'
+
+services:
+  # Zookeeper for Kafka
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    hostname: zookeeper
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+      - "9999:9999"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_JMX_PORT: 9999
+      KAFKA_JMX_HOSTNAME: zookeeper
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-logs:/var/lib/zookeeper/log
+
+  # Kafka broker
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    hostname: kafka
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "29092:29092"
+      - "9092:9092"
+      - "9999:9999"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_JMX_PORT: 9999
+      KAFKA_JMX_HOSTNAME: kafka
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  # Schema Registry
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.4.0
+    hostname: schema-registry
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: 'kafka:29092'
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+
+  # Kafka Exporter for Prometheus
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.6.0
+    container_name: kafka-exporter
+    ports:
+      - "9308:9308"
+    command:
+      - '--kafka.server=kafka:29092'
+    depends_on:
+      - kafka
+
+  # Redis for feature store
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Exporter for Prometheus
+  redis-exporter:
+    image: bitnami/redis-exporter:1.51.0
+    container_name: redis-exporter
+    ports:
+      - "9121:9121"
+    environment:
+      - REDIS_ADDR=redis://redis:6379
+    depends_on:
+      - redis
+
+  # Feature Store Service
+  feature-store:
+    build:
+      context: .
+      dockerfile: Dockerfile.feature-store
+    container_name: feature-store
+    ports:
+      - "5001:5001"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - FLASK_ENV=production
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  # Model Registry Service
+  model-registry:
+    build:
+      context: .
+      dockerfile: Dockerfile.model-registry
+    container_name: model-registry
+    ports:
+      - "5002:5002"
+    environment:
+      - FLASK_ENV=production
+      - MODEL_STORE_PATH=/app/model_store
+    volumes:
+      - model-store:/app/model_store
+    restart: unless-stopped
+
+  # Fraud Detection API
+  fraud-api:
+    build: 
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: fraud-api
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - MODEL_PATH=/app/models/rf_model.joblib
+      - FEATURE_STORE_URL=http://feature-store:5001
+      - MODEL_REGISTRY_URL=http://model-registry:5002
+    volumes:
+      - ./what i have/rf_model.joblib:/app/models/rf_model.joblib:ro
+      - api-data:/app/data
+    depends_on:
+      - kafka
+      - feature-store
+      - model-registry
+    restart: unless-stopped
+
+  # Kafka Producer (Transaction Generator)
+  transaction-producer:
+    build:
+      context: .
+      dockerfile: Dockerfile.streaming
+    container_name: transaction-producer
+    command: python streaming/kafka_producer.py --tps 5 --fraud-rate 0.03
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - FEATURE_STORE_URL=http://feature-store:5001
+    depends_on:
+      - kafka
+      - feature-store
+    restart: unless-stopped
+
+  # Fraud Detection Consumer
+  fraud-consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.streaming
+    container_name: fraud-consumer
+    command: python streaming/kafka_consumer.py --api-endpoint http://fraud-api:5000
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+    depends_on:
+      - kafka
+      - fraud-api
+    restart: unless-stopped
+
+  # Spark Streaming for ML Inference
+  spark-streaming:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    container_name: spark-streaming
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - FEATURE_STORE_URL=http://feature-store:5001
+      - MODEL_REGISTRY_URL=http://model-registry:5002
+    depends_on:
+      - kafka
+      - feature-store
+      - model-registry
+    restart: unless-stopped
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./visualize/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./visualize/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    restart: unless-stopped
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=redis-datasource
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./visualize/grafana/provisioning:/etc/grafana/provisioning
+      - ./visualize/grafana/dashboards:/var/lib/grafana/dashboards
+    restart: unless-stopped
+
+volumes:
+  zookeeper-data:
+  zookeeper-logs:
+  kafka-data:
+  redis-data:
+  api-data:
+  grafana-data:
+  prometheus-data:
+  model-store:
+
+networks:
+  default:
+    driver: bridge
