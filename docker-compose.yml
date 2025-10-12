@@ -1,4 +1,4 @@
-version: '3.8'
+
 
 services:
   # Zookeeper for Kafka
@@ -85,7 +85,7 @@ services:
 
   # Redis Exporter for Prometheus
   redis-exporter:
-    image: bitnami/redis-exporter:1.51.0
+    image: oliver006/redis_exporter:latest
     container_name: redis-exporter
     ports:
       - "9121:9121"
